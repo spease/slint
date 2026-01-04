@@ -19,7 +19,10 @@ use i_slint_core::platform::PlatformError;
 use crate::BackendBuilder;
 use crate::fullscreenwindowadapter::FullscreenWindowAdapter;
 
-#[cfg(not(any(target_family = "windows", target_vendor = "apple", target_arch = "wasm32")))]
+#[cfg(all(
+    feature = "input",
+    not(any(target_family = "windows", target_vendor = "apple", target_arch = "wasm32"))
+))]
 mod input;
 
 #[derive(Clone)]
@@ -77,6 +80,7 @@ pub struct Backend {
     >,
     sel_clipboard: RefCell<Option<String>>,
     clipboard: RefCell<Option<String>>,
+    #[cfg(feature = "input")]
     libinput_event_hook: Option<Box<dyn Fn(&::input::Event) -> bool>>,
 }
 
@@ -142,6 +146,7 @@ impl Backend {
             renderer_factory,
             sel_clipboard: Default::default(),
             clipboard: Default::default(),
+            #[cfg(feature = "input")]
             libinput_event_hook: builder.libinput_event_hook,
         })
     }
@@ -211,6 +216,7 @@ impl i_slint_core::platform::Platform for Backend {
         *self.proxy.loop_signal.lock().unwrap() = Some(loop_signal.clone());
         let quit_loop = self.proxy.quit_loop.clone();
 
+        #[cfg(feature = "input")]
         let mouse_position_property = input::LibInputHandler::init(
             &self.window,
             &event_loop.handle(),
@@ -218,6 +224,11 @@ impl i_slint_core::platform::Platform for Backend {
             &self.seat,
             &self.libinput_event_hook,
         )?;
+
+        #[cfg(not(feature = "input"))]
+        let mouse_position_property: std::pin::Pin<Rc<
+            i_slint_core::Property<Option<i_slint_core::api::LogicalPosition>>,
+        >> = Rc::pin(i_slint_core::Property::new(None));
 
         let Some(user_event_receiver) = self.user_event_receiver.borrow_mut().take() else {
             return Err(

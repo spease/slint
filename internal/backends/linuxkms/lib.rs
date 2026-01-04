@@ -91,7 +91,7 @@ use noop_backend::*;
 #[derive(Default)]
 pub struct BackendBuilder {
     pub(crate) renderer_name: Option<String>,
-    #[cfg(target_os = "linux")]
+    #[cfg(all(feature = "input", target_os = "linux"))]
     pub(crate) libinput_event_hook: Option<Box<dyn Fn(&input::Event) -> bool>>,
 }
 
@@ -101,7 +101,7 @@ impl BackendBuilder {
         self
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(all(feature = "input", target_os = "linux"))]
     pub fn with_libinput_event_hook(
         mut self,
         event_hook: Box<dyn Fn(&input::Event) -> bool>,
